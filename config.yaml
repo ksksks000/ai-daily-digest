@@ -1,28 +1,20 @@
-# AI 每日情报订阅配置
-# sources: 想追踪什么就在这里加一条，主流程不用改
-
 summarizer:
-  # 兼容 OpenAI 接口的模型服务（DeepSeek 官方 API 也兼容）
-  base_url_env: OPENAI_BASE_URL   # 环境变量名，留空则用官方 https://api.openai.com/v1
+  base_url_env: OPENAI_BASE_URL
   api_key_env: OPENAI_API_KEY
-  model: deepseek-v4.1-flash      # 换模型只改这里；Go 里还有 deepseek-v4-pro 等可选
+  model: deepseek-v4.1-flash
   temperature: 0.3
-
 sources:
   - type: github_commits
     repos:
-      - badlogic/pi-mono          # pi agent
-      - deepseek-ai/deepseek-harness  # dsh
-
+      - badlogic/pi-mono
+      - deepseek-ai/deepseek-harness
   - type: npm_versions
     packages:
-      - "@anthropic-ai/claude-code"   # Claude Code
-      - "@openai/codex"               # Codex CLI
-      - "@deepseek-ai/dsh"            # DeepSeek Harness
-
+      - '@anthropic-ai/claude-code'
+      - '@openai/codex'
+      - '@deepseek-ai/dsh'
 push:
   - type: feishu
     webhook_env: FEISHU_WEBHOOK
-
 behavior:
-  no_update_message: true   # 没有更新时也发一条“今天没动态”，方便确认服务活着
+  no_update_message: true
