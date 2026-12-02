@@ -46,7 +46,10 @@ python main.py
 
 1. 生成一个 Fine-grained Token：Settings → Developer settings → Fine-grained tokens →
    Repository access 选「仅此仓库」，Repository permissions 里把
-   **Contents** 设为 **Read and write**（漏勾这个会在保存时报 403）；
+   **Contents** 设为 **Read and write**（漏勾会在保存时报 403）；
+   如果要在页面上修改运行时间，还需把 **Workflows** 也设为
+   **Read and write**——修改 `.github/workflows/` 下的文件需要这一权限，
+   缺失时表现为：配置保存成功、但时间修改报 403；
 2. 打开配置页，填写 `owner/repo` 和 Token，点「连接并读取配置」；
 3. 页面上增删订阅源、改模型、调运行时间（北京时间，自动换算 cron），
    点「保存全部」即提交到仓库，下一次运行生效。
