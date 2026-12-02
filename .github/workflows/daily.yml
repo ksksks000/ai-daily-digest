@@ -1,0 +1,28 @@
+name: daily-digest
+
+on:
+  schedule:
+    # UTC 01:00 = 北京时间每天早上 9:00
+    - cron: "0 1 * * *"
+  workflow_dispatch:  # 允许手动触发补跑
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run digest
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # Actions 自带，提高 API 速率限制
+        run: python main.py
