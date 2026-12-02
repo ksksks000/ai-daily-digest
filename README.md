@@ -15,7 +15,7 @@ python main.py
 
 ## 部署到 GitHub Actions
 
-1. 把仓库设为 **Private**；
+1. 仓库 public / private 均可（Secrets 在两种设置下都不会泄露）；
 2. 在仓库 Settings → Secrets and variables → Actions 添加：
    - `OPENAI_API_KEY`
    - `OPENAI_BASE_URL`（用 OpenCode Go 填 `https://opencode.ai/zen/go/v1`）
@@ -33,14 +33,32 @@ python main.py
 `docs/index.html` 是一个自托管的配置页面：连接你的仓库后，可以在页面上
 增删订阅源、修改模型、调整每天运行时间，保存时直接提交到仓库。
 
-启用方式：仓库 Settings → Pages → Source 选 **Deploy from a branch** →
-Branch 选 `main` / `/docs` → Save，之后访问
-`https://你的用户名.github.io/仓库名/` 即可。
+### 首次启用（一次性）
 
-使用说明：
+1. 仓库 → **Settings → Pages** → Build and deployment 里 **Source** 选
+   `Deploy from a branch`；
+2. Branch 选 `main`，文件夹选 **`/docs`** → Save；
+3. 等一两分钟构建完成，访问 `https://你的用户名.github.io/仓库名/`。
 
-- 页面需要一个 Fine-grained Token（仅授予本仓库的 Contents 读写权限），
-  Token 只保存在你浏览器的 localStorage，不会写入仓库或发给第三方；
-- 支持管理任意 fork：页面里填 `owner/repo` 即可配置对应的仓库，
-  因此 fork 用户可以共用同一个页面地址配置自己的仓库；
-- 全新类型的源（如 RSS）仍需新增适配器代码，页面表单暂不支持。
+### 使用步骤
+
+1. 生成一个 Fine-grained Token：Settings → Developer settings → Fine-grained tokens →
+   Repository access 选「仅此仓库」，Repository permissions 里把
+   **Contents** 设为 **Read and write**（漏勾这个会在保存时报 403）；
+2. 打开配置页，填写 `owner/repo` 和 Token，点「连接并读取配置」；
+3. 页面上增删订阅源、改模型、调运行时间（北京时间，自动换算 cron），
+   点「保存全部」即提交到仓库，下一次运行生效。
+
+### 当前限制
+
+- **模型列表不会自动获取**：页面没有你的 LLM key，不会去拉取
+  OpenCode/其他服务商的可用模型列表。换新模型时需要手动填写准确
+  的模型 ID（可在服务商文档或 `/v1/models` 接口里查），config 里没有的
+  模型直接填 ID 即可用，填错会在运行日志里报错；
+- **全新类型的源需要写代码**：页面只支持 GitHub 仓库和 npm 包两种
+  已有适配器；RSS、官网抓取等新类型仍需在 `sources/` 里新增适配器；
+- **密钥不在页面管理**：LLM key、飞书 Webhook 仍然走 GitHub Secrets，
+  页面只用 GitHub Token 读写配置文件，碰不到任何 LLM/推送凭据；
+- **定时任务休眠**：仓库 60 天没有任何 commit 后，GitHub 会自动停掉
+  计划任务，届时在页面里随便保存一次配置（或手动重跑）即可恢复；
+- **cron 有延迟**：GitHub 定时触发可能有几分钟到半小时的误差。
