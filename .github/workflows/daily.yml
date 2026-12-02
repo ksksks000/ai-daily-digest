@@ -2,9 +2,15 @@ name: daily-digest
 
 on:
   schedule:
-    # UTC 01:00 = 北京时间每天早上 9:00
+    # UTC 10:30 = 北京时间每天晚上 18:30
     - cron: "30 10 * * *"
+    # UTC 10:45 = 北京时间每天晚上 18:45，用来做错过补跑
+    - cron: "45 10 * * *"
   workflow_dispatch:  # 允许手动触发补跑
+
+concurrency:
+  group: daily-digest
+  cancel-in-progress: false
 
 jobs:
   run:
@@ -16,10 +22,27 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Skip duplicate scheduled run
+        if: github.event_name == 'schedule'
+        id: dedupe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          today=$(date -u +%Y-%m-%d)
+          count=$(gh run list --workflow daily.yml --limit 30 --json conclusion,createdAt --jq "[.[] | select(.conclusion==\"success\" and (.createdAt | startswith(\"$today\")))] | length")
+          if [ "$count" -gt 0 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Install dependencies
+        if: steps.dedupe.outputs.skip != 'true'
         run: pip install -r requirements.txt
 
       - name: Run digest
+        if: steps.dedupe.outputs.skip != 'true'
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
