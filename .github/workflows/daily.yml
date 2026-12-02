@@ -3,7 +3,7 @@ name: daily-digest
 on:
   schedule:
     # UTC 01:00 = 北京时间每天早上 9:00
-    - cron: "0 1 * * *"
+    - cron: "30 10 * * *"
   workflow_dispatch:  # 允许手动触发补跑
 
 jobs:
