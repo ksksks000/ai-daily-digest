@@ -33,6 +33,8 @@ python main.py
 `docs/index.html` 是一个自托管的配置页面：连接你的仓库后，可以在页面上
 增删订阅源、修改模型、调整每天运行时间，保存时直接提交到仓库。
 
+**在线入口：<https://ksksks000.github.io/ai-daily-digest/>**
+
 ### 首次启用（一次性）
 
 1. 仓库 → **Settings → Pages** → Build and deployment 里 **Source** 选
