@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Daily Digest · 配置中心</title>
+<script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+<style>
+:root { --bg:#0f172a; --card:#1e293b; --line:#334155; --text:#e2e8f0; --muted:#94a3b8; --accent:#3b82f6; --danger:#ef4444; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.6 system-ui,"Segoe UI","Microsoft YaHei",sans-serif; }
+main { max-width:760px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:20px; margin:0 0 4px; }
+.sub { color:var(--muted); font-size:13px; margin-bottom:20px; }
+section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+h2 { font-size:15px; margin:0 0 12px; }
+label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+input[type=text], input[type=password], input[type=number] {
+  width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line);
+  background:#0b1220; color:var(--text); font-size:14px; }
+input:focus { outline:none; border-color:var(--accent); }
+button { padding:8px 14px; border-radius:8px; border:1px solid var(--line);
+  background:#273449; color:var(--text); cursor:pointer; font-size:13px; }
+button:hover { border-color:var(--accent); }
+button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+button.small { padding:2px 8px; font-size:12px; }
+button.ghost { background:transparent; }
+.row { display:flex; gap:8px; align-items:center; margin-top:6px; }
+.item { display:flex; justify-content:space-between; align-items:center; padding:8px 10px;
+  border:1px solid var(--line); border-radius:8px; margin-top:6px; background:#0b1220; }
+.item code { font-size:13px; }
+.hint { color:var(--muted); font-size:12px; margin-top:8px; }
+#status { min-height:20px; font-size:13px; margin:8px 0; }
+#status.err { color:var(--danger); }
+#status.ok { color:#34d399; }
+.timepick { display:flex; gap:8px; }
+.timepick select { padding:8px; border-radius:8px; border:1px solid var(--line);
+  background:#0b1220; color:var(--text); }
+.hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AI Daily Digest · 配置中心</h1>
+  <div class="sub">读取并修改你仓库里的 config.yaml 与定时设置，保存即提交。Token 只存在你自己浏览器的 localStorage 里，不会发往任何第三方。</div>
+
+  <section id="sec-conn">
+    <h2>1. 连接仓库</h2>
+    <label>仓库名（自己 fork 后填 fork 的地址，如 ksksks000/ai-daily-digest）</label>
+    <input type="text" id="repo" placeholder="owner/repo">
+    <label>GitHub Token（Fine-grained，需对该仓库有 Contents 读写权限）</label>
+    <input type="password" id="token" placeholder="github_pat_...">
+    <div class="row">
+      <button class="primary" id="connectBtn">连接并读取配置</button>
+      <button class="ghost small" id="forgetBtn">清除本机保存的 Token</button>
+    </div>
+    <div class="hint">生成 Token：GitHub → Settings → Developer settings → Fine-grained tokens → 选「仅此仓库」+ Contents: Read and write。每次换浏览器需要重新粘贴。</div>
+  </section>
+
+  <div id="status"></div>
+
+  <section id="sec-sources" class="hidden">
+    <h2>2. 订阅源</h2>
+    <label>GitHub 仓库源（owner/repo）</label>
+    <div id="list-gh"></div>
+    <div class="row">
+      <input type="text" id="gh-new" placeholder="如 openai/codex">
+      <button class="small" id="gh-add">添加</button>
+    </div>
+    <label style="margin-top:16px">npm 包源（含 @scope 的完整包名）</label>
+    <div id="list-npm"></div>
+    <div class="row">
+      <input type="text" id="npm-new" placeholder="如 @anthropic-ai/claude-code">
+      <button class="small" id="npm-add">添加</button>
+    </div>
+    <div class="hint">要接入全新类型的源（如 RSS）需要在仓库里新增适配器代码，网页表单暂不支持。</div>
+  </section>
+
+  <section id="sec-general" class="hidden">
+    <h2>3. 模型与运行</h2>
+    <label>模型（需为你的 key 可用模型）</label>
+    <input type="text" id="model">
+    <label>温度 temperature（0–1，日报建议 0.3 左右）</label>
+    <input type="number" id="temperature" min="0" max="1" step="0.1">
+    <div class="row" style="margin-top:12px">
+      <input type="checkbox" id="noUpdate">
+      <span style="font-size:13px">没有更新时也发一条占位消息（确认服务活着）</span>
+    </div>
+    <label style="margin-top:12px">每天运行时间（北京时间）</label>
+    <div class="timepick">
+      <select id="run-hour"></select> : <select id="run-min"></select>
+    </div>
+    <div class="hint">GitHub 定时任务可能有几分钟到半小时的延迟，属正常现象。</div>
+  </section>
+
+  <div class="row" id="saveRow" style="margin-top:4px">
+    <button class="primary" id="saveBtn">保存全部（提交到仓库）</button>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const LS_REPO = "add_repo", LS_TOKEN = "add_token";
+let state = { repo:"", token:"", config:null, configSha:"", workflowText:"", workflowSha:"", cron:"", gh:[], npm:[] };
+
+function setStatus(msg, cls) {
+  const el = $("status");
+  el.textContent = msg || "";
+  el.className = cls || "";
+}
+
+function headers() {
+  return { "Authorization": "Bearer " + state.token, "Accept": "application/vnd.github+json" };
+}
+
+async function ghGet(path) {
+  const resp = await fetch("https://api.github.com" + path, { headers: headers() });
+  if (!resp.ok) throw new Error("GitHub API " + resp.status + ": " + (await resp.text()).slice(0, 300));
+  return resp.json();
+}
+
+function decodeBase64Utf8(b64) {
+  const bytes = Uint8Array.from(atob(b64.replace(/\n/g, "")), c => c.charCodeAt(0));
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
+function encodeBase64Utf8(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+
+async function ghPutFile(path, message, content, sha) {
+  const resp = await fetch("https://api.github.com/repos/" + state.repo + "/contents/" + path, {
+    method: "PUT",
+    headers: headers(),
+    body: JSON.stringify({ message, content: encodeBase64Utf8(content), sha })
+  });
+  if (!resp.ok) throw new Error("提交失败 " + resp.status + ": " + (await resp.text()).slice(0, 300));
+  return resp.json();
+}
+
+function parseCronToBeijing(cron) {
+  const parts = cron.trim().split(/\s+/);
+  const utcH = parseInt(parts[1], 10), m = parseInt(parts[0], 10);
+  return { h: (utcH + 8) % 24, m };
+}
+
+function beijingToCron(h, m) {
+  const utcH = (h - 8 + 24) % 24;
+  return m + " " + utcH + " * * *";
+}
+
+function fillSelect(sel, max, current) {
+  sel.innerHTML = "";
+  for (let i = 0; i <= max; i++) {
+    const opt = document.createElement("option");
+    opt.value = i; opt.textContent = String(i).padStart(2, "0");
+    sel.appendChild(opt);
+  }
+  sel.value = current;
+}
+
+function renderItem(container, text, onRemove) {
+  const div = document.createElement("div");
+  div.className = "item";
+  const code = document.createElement("code");
+  code.textContent = text;
+  const btn = document.createElement("button");
+  btn.className = "small ghost";
+  btn.textContent = "删除";
+  btn.onclick = onRemove;
+  div.appendChild(code); div.appendChild(btn);
+  container.appendChild(div);
+}
+
+function render() {
+  const ghList = $("list-gh"); ghList.innerHTML = "";
+  state.gh.forEach((repo, idx) =>
+    renderItem(ghList, repo, () => { state.gh.splice(idx, 1); render(); }));
+  const npmList = $("list-npm"); npmList.innerHTML = "";
+  state.npm.forEach((pkg, idx) =>
+    renderItem(npmList, pkg, () => { state.npm.splice(idx, 1); render(); }));
+}
+
+async function connect() {
+  state.repo = $("repo").value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "");
+  state.token = $("token").value.trim();
+  if (!/^[^\/]+\/[^\/]+$/.test(state.repo)) return setStatus("仓库名格式应为 owner/repo", "err");
+  if (!state.token) return setStatus("请粘贴 GitHub Token", "err");
+  localStorage.setItem(LS_REPO, state.repo);
+  setStatus("读取中...");
+  try {
+    const cfgFile = await ghGet("/repos/" + state.repo + "/contents/config.yaml");
+    const wfFile = await ghGet("/repos/" + state.repo + "/contents/.github/workflows/daily.yml");
+    state.configSha = cfgFile.sha; state.workflowSha = wfFile.sha;
+    state.config = jsyaml.load(decodeBase64Utf8(cfgFile.content));
+    state.workflowText = decodeBase64Utf8(wfFile.content);
+    const cronMatch = state.workflowText.match(/cron:\s*"([^"]+)"/);
+    if (!cronMatch) throw new Error("未在 workflow 中找到 cron 配置");
+    state.cron = cronMatch[1];
+    state.gh = state.config.sources.filter(s => s.type === "github_commits").flatMap(s => s.repos || []);
+    state.npm = state.config.sources.filter(s => s.type === "npm_versions").flatMap(s => s.packages || []);
+    $("model").value = state.config.summarizer.model || "";
+    $("temperature").value = state.config.summarizer.temperature ?? 0.3;
+    $("noUpdate").checked = !!state.config.behavior.no_update_message;
+    const bj = parseCronToBeijing(state.cron);
+    fillSelect($("run-hour"), 23, bj.h);
+    fillSelect($("run-min"), 59, bj.m);
+    ["sec-sources", "sec-general"].forEach(id => $(id).classList.remove("hidden"));
+    $("saveBtn").parentElement.classList.remove("hidden");
+    setStatus("已连接，当前配置读取成功", "ok");
+  } catch (err) {
+    setStatus(err.message, "err");
+  }
+}
+
+async function save() {
+  setStatus("提交中...");
+  try {
+    state.config.summarizer.model = $("model").value.trim();
+    state.config.summarizer.temperature = parseFloat($("temperature").value) || 0.3;
+    state.config.behavior = Object.assign({}, state.config.behavior, { no_update_message: $("noUpdate").checked });
+    const kept = state.config.sources.filter(s => s.type !== "github_commits" && s.type !== "npm_versions");
+    state.config.sources = kept.concat(
+      state.gh.length ? [{ type: "github_commits", repos: state.gh.slice() }] : [],
+      state.npm.length ? [{ type: "npm_versions", packages: state.npm.slice() }] : []
+    );
+    const newYaml = jsyaml.dump(state.config, { lineWidth: 120 });
+    await ghPutFile("config.yaml", "config: update via web console", newYaml, state.configSha);
+    let files = 1;
+    const newCron = beijingToCron(parseInt($("run-hour").value, 10), parseInt($("run-min").value, 10));
+    if (newCron !== state.cron) {
+      state.workflowText = state.workflowText.replace(/cron:\s*"[^"]+"/, 'cron: "' + newCron + '"');
+      await ghPutFile(".github/workflows/daily.yml", "schedule: update cron via web console", state.workflowText, state.workflowSha);
+      files = 2;
+    }
+    setStatus("已提交 " + files + " 个文件。注意：GitHub 定时任务的改动，下一次运行起生效。", "ok");
+  } catch (err) {
+    setStatus(err.message, "err");
+  }
+}
+
+$("connectBtn").onclick = connect;
+$("saveBtn").onclick = save;
+$("forgetBtn").onclick = () => { localStorage.removeItem(LS_TOKEN); $("token").value = ""; setStatus("已清除本机 Token", "ok"); };
+$("gh-add").onclick = () => {
+  const v = $("gh-new").value.trim();
+  if (!/^[^\/\s]+\/[^\/\s]+$/.test(v)) return setStatus("GitHub 源格式应为 owner/repo", "err");
+  if (state.gh.includes(v)) return setStatus("该仓库已在订阅中", "err");
+  state.gh.push(v); $("gh-new").value = ""; setStatus(""); render();
+};
+$("npm-add").onclick = () => {
+  const v = $("npm-new").value.trim();
+  if (!v) return setStatus("请输入 npm 包名", "err");
+  if (state.npm.includes(v)) return setStatus("该包已在订阅中", "err");
+  state.npm.push(v); $("npm-new").value = ""; setStatus(""); render();
+};
+
+const savedRepo = localStorage.getItem(LS_REPO);
+if (savedRepo) {
+  $("repo").value = savedRepo;
+  $("token").focus();
+}
+</script>
+</body>
+</html>
